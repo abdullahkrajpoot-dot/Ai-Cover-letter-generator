@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from app.export import _document_style, package_pdf
 from app.generate import (
-    _apply_country_output_rules, _apply_ntn_section, _apply_verified_bank_balance,
+    _apply_country_output_rules, _apply_ntn_section, _apply_reference_country_format, _apply_verified_bank_balance,
     _document_checklist, _extract_closing_balance, _offline_package,
 )
 
@@ -89,6 +89,31 @@ def test_non_turkey_package_is_not_changed():
     original = deepcopy(package)
     _apply_country_output_rules(package, "Canada")
     assert package == original
+
+
+def test_south_korea_format_is_shared_by_requested_countries():
+    for country in ("South Korea", "Morocco", "South Africa", "Hong Kong"):
+        package = _long_package()
+        package["destination_country"] = country
+        _apply_reference_country_format(package, country)
+        headings = [section["heading"] for section in package["sections"]]
+        assert package["country_format"] == "south_korea_reference"
+        assert headings[0] == "1. BUSINESS / PROFESSIONAL PROFILE"
+        assert "2. FINANCIAL CAPACITY" in headings
+        assert "6. PURPOSE OF VISIT AND TRAVEL PLAN" in headings
+        assert "7. SUPPORTING DOCUMENTS" in headings
+        assert headings[-1] == "8. REQUEST FOR VISA APPROVAL"
+
+
+def test_country_reference_authorities_and_salutations():
+    uk = {"sections": [], "closing": []}
+    _apply_reference_country_format(uk, "United Kingdom")
+    assert uk["addressee"] == ["The Entry Clearance Officer", "UK Visas and Immigration"]
+    assert uk["salutation"] == "Dear Entry Clearance Officer,"
+
+    turkey = {"sections": [], "closing": []}
+    _apply_reference_country_format(turkey, "Turkey")
+    assert turkey["salutation"] == "Dear Sir/Madam,"
 
 
 def test_core_destinations_use_times_new_roman():

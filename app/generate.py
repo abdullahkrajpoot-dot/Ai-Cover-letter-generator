@@ -50,6 +50,51 @@ COVER_LETTER_CATEGORIES = {
 
 DEFAULT_CATEGORY = "Pro Category (Medium: 3-4 Pages)"
 
+SOUTH_KOREA_STYLE_COUNTRIES = {
+    "south korea", "republic of korea", "korea, republic of",
+    "morocco", "south africa", "hong kong",
+}
+
+
+def _country_reference_format(country: str) -> str:
+    """Return the structural brief derived from the user's approved references."""
+    key = (country or "").strip().casefold()
+    if key == "canada":
+        return (
+            "Follow the approved Canada reference: a formal Canadian TRV opening followed by "
+            "developed, unnumbered evidence-led sections for Purpose of Visit, Professional/Business "
+            "Profile, FBR/NTN where supplied, Intended Stay/Accommodation, Financial Capacity, Family "
+            "Ties, Previous Travel History, Supporting Documents, and a concise request for approval."
+        )
+    if key in {"united kingdom", "uk", "u.k.", "great britain"}:
+        return (
+            "Follow the approved UK reference: address The Entry Clearance Officer at UK Visas and "
+            "Immigration; use British English and unnumbered sections covering Purpose of My Visit, "
+            "Accommodation and Travel Arrangements, Professional Circumstances, Financial Circumstances, "
+            "Family and Social Ties, Travel History and Immigration Compliance, Reasons for Return, and "
+            "Documents Submitted."
+        )
+    if key in {"turkey", "türkiye", "turkiye"}:
+        return (
+            "Follow the approved Türkiye reference as one concise page. Use To: The Visa Officer, the "
+            "responsible Turkish mission, Dear Sir/Madam, and compact labelled paragraphs for Applicant "
+            "Information, Purpose of Visit, Accommodation, Business/Financial Stability, Travel History, "
+            "Family/Home Ties, any requested visa validity, and Supporting Documents."
+        )
+    if key in SOUTH_KOREA_STYLE_COUNTRIES:
+        return (
+            "Follow the approved South Korea reference format. After the formal opening, use these numbered "
+            "sections in this order when supported: 1. Business / Professional Profile, 2. Financial Capacity, "
+            "3. International Travel History, 4. Social and Family Ties, 5. Accommodation Arrangements, "
+            "6. Purpose of Visit and Travel Plan, 7. Supporting Documents, 8. Request for Visa Approval. "
+            "Use the selected country's correct authority and terminology; never copy South Korean facts."
+        )
+    return (
+        "Use a formal evidence-led embassy cover-letter structure appropriate to the selected destination, "
+        "with verified purpose, professional profile, finances, travel arrangements, home ties, travel history, "
+        "supporting documents and closing request."
+    )
+
 
 def category_config(category: str) -> dict:
     return COVER_LETTER_CATEGORIES.get(category, COVER_LETTER_CATEGORIES[DEFAULT_CATEGORY])
@@ -181,6 +226,10 @@ def generate_from_documents(
         "Australia": "Australian English; address the Australian visa decision maker",
         "New Zealand": "New Zealand English; address Immigration New Zealand / the Visa Officer",
         "Turkey": "concise formal English; address the responsible Turkish embassy or consulate and keep the complete letter to one page",
+        "South Korea": "formal international English; address the Embassy of the Republic of Korea",
+        "Morocco": "formal international English; address the Embassy of the Kingdom of Morocco",
+        "South Africa": "formal international English; address the responsible South African visa mission",
+        "Hong Kong": "formal international English; address the responsible Hong Kong visa/immigration authority",
     }.get(
         destination_country,
         f"professional international English appropriate for {destination_country}; address the relevant visa officer, embassy, consulate, or immigration authority",
@@ -204,6 +253,9 @@ COUNTRY-SPECIFIC WRITING:
 - Use {country_style}.
 - Preserve the same professional evidence-led structure for every destination while using
   the selected country's correct visa authority, terminology, spelling conventions, and currency.
+
+APPROVED COUNTRY REFERENCE FORMAT (mandatory):
+{_country_reference_format(destination_country)}
 
 HIGH-RATED APPROVED EXAMPLES FOR STYLE ONLY:
 {learned_examples}
@@ -345,6 +397,7 @@ JSON SCHEMA:
     pkg["attached_documents"] = _document_checklist(files)
     _apply_verified_bank_balance(pkg, files, destination_country)
     _apply_ntn_section(pkg, files)
+    _apply_reference_country_format(pkg, destination_country)
     _apply_country_output_rules(pkg, destination_country)
     for row in pkg.get("itinerary", []):
         row["activity"] = re.sub(
@@ -695,6 +748,7 @@ def _offline_package(files, notes, country, city, travel_start="", travel_end=""
     _append_contact_details(pkg, email_address, phone_number)
     _apply_verified_bank_balance(pkg, files, country)
     _apply_ntn_section(pkg, files)
+    _apply_reference_country_format(pkg, country)
     _apply_country_output_rules(pkg, country)
     return pkg
 
@@ -908,6 +962,98 @@ def _shorten_text(value: str, limit: int) -> str:
     if chosen and len(chosen) <= limit:
         return chosen
     return clean[:limit].rsplit(" ", 1)[0].rstrip(" ,;:") + "."
+
+
+def _apply_reference_country_format(pkg: dict, country: str) -> None:
+    """Normalise authority, salutation and section layout to approved country references."""
+    key = (country or "").strip().casefold()
+    pkg["country_format"] = "standard"
+
+    if key == "canada":
+        pkg["addressee"] = ["The Visa Officer", "Embassy / Visa Office of Canada"]
+        pkg["salutation"] = "Dear Visa Officer,"
+        pkg["country_format"] = "canada_reference"
+        return
+
+    if key in {"united kingdom", "uk", "u.k.", "great britain"}:
+        pkg["addressee"] = ["The Entry Clearance Officer", "UK Visas and Immigration"]
+        pkg["salutation"] = "Dear Entry Clearance Officer,"
+        pkg["country_format"] = "uk_reference"
+        return
+
+    if key in {"turkey", "türkiye", "turkiye"}:
+        pkg["addressee"] = ["The Visa Officer", "Consulate General / Embassy of the Republic of Türkiye"]
+        pkg["salutation"] = "Dear Sir/Madam,"
+        pkg["country_format"] = "turkey_reference"
+        return
+
+    if key not in SOUTH_KOREA_STYLE_COUNTRIES:
+        return
+
+    authority = {
+        "south korea": ["The Visa Officer", "Embassy of the Republic of Korea", "Islamabad, Pakistan"],
+        "republic of korea": ["The Visa Officer", "Embassy of the Republic of Korea", "Islamabad, Pakistan"],
+        "korea, republic of": ["The Visa Officer", "Embassy of the Republic of Korea", "Islamabad, Pakistan"],
+        "morocco": ["The Visa Officer", "Embassy of the Kingdom of Morocco", "Islamabad, Pakistan"],
+        "south africa": ["The Visa Officer", "South African Visa Mission", "Pakistan"],
+        "hong kong": ["The Visa Officer", "Hong Kong Immigration / Visa Authority"],
+    }[key]
+    pkg["addressee"] = authority
+    pkg["salutation"] = "Dear Visa Officer,"
+    pkg["country_format"] = "south_korea_reference"
+
+    aliases = (
+        (("BUSINESS", "PROFESSIONAL", "EMPLOYMENT", "FBR", "NTN", "TAX"), "1. BUSINESS / PROFESSIONAL PROFILE"),
+        (("BANK", "FINANCIAL"), "2. FINANCIAL CAPACITY"),
+        (("TRAVEL HISTORY", "INTERNATIONAL TRAVEL", "IMMIGRATION"), "3. INTERNATIONAL TRAVEL HISTORY"),
+        (("FAMILY", "HOME-COUNTRY", "HOME COUNTRY", "SOCIAL"), "4. SOCIAL AND FAMILY TIES"),
+        (("ACCOMMODATION", "INTENDED STAY"), "5. ACCOMMODATION ARRANGEMENTS"),
+    )
+    source_sections = list(pkg.get("sections", []))
+    ordered = []
+    used = set()
+    for terms, heading in aliases:
+        matches = []
+        for index, section in enumerate(source_sections):
+            source_heading = str(section.get("heading", "")).upper()
+            if index not in used and any(term in source_heading for term in terms):
+                matches.extend(section.get("paragraphs", []))
+                used.add(index)
+        if matches:
+            ordered.append({"heading": heading, "paragraphs": matches})
+
+    purpose = [value for value in pkg.get("purpose_of_visit", []) if str(value).strip()]
+    itinerary = pkg.get("itinerary", [])
+    if purpose or itinerary:
+        travel_plan = list(purpose)
+        if itinerary:
+            itinerary_summary = "; ".join(
+                f"{row.get('date', '')}: {row.get('activity', '')}" for row in itinerary
+            )
+            travel_plan.append(f"The planned travel programme is: {itinerary_summary}.")
+        ordered.append({"heading": "6. PURPOSE OF VISIT AND TRAVEL PLAN", "paragraphs": travel_plan})
+        pkg["purpose_of_visit"] = []
+        pkg["itinerary"] = []
+
+    if pkg.get("attached_documents"):
+        ordered.append({
+            "heading": "7. SUPPORTING DOCUMENTS",
+            "paragraphs": ["The following supporting documents are submitted: " + "; ".join(pkg["attached_documents"]) + "."],
+        })
+        pkg["attached_documents"] = []
+
+    remaining = [section for index, section in enumerate(source_sections) if index not in used]
+    ordered.extend(remaining)
+    closing_request = next(
+        (value for value in pkg.get("closing", []) if re.search(r"(?i)request|consider|approval|favour", str(value))),
+        "I respectfully request favourable consideration of my visa application. I will comply with all visa conditions and return to Pakistan at the end of my temporary visit.",
+    )
+    ordered.append({"heading": "8. REQUEST FOR VISA APPROVAL", "paragraphs": [closing_request]})
+    pkg["sections"] = ordered
+    pkg["closing"] = [
+        value for value in pkg.get("closing", [])
+        if not re.search(r"(?i)request|consider|approval|favour", str(value))
+    ]
 
 
 def _apply_country_output_rules(pkg: dict, country: str) -> None:

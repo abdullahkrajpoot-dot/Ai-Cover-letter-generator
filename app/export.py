@@ -36,8 +36,11 @@ def _addressee_lines(pkg: dict, defaults: list) -> list[str]:
             continue
         if re.fullmatch(r"(?i)(?:the\s+)?visa\s+officer", line):
             line = "The Visa Officer"
+        elif re.fullmatch(r"(?i)(?:the\s+)?entry\s+clearance\s+officer", line):
+            line = "The Entry Clearance Officer"
         lines.append(line)
-    if not lines or lines[0] != "The Visa Officer":
+    accepted_officers = {"The Visa Officer", "The Entry Clearance Officer"}
+    if not lines or lines[0] not in accepted_officers:
         lines.insert(0, "The Visa Officer")
     return list(dict.fromkeys(lines))
 
